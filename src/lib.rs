@@ -307,7 +307,7 @@ impl<'strings> Target<'strings, '_> {
     ) -> Operand<'strings> {
         let range = self.inner.custom_blocks[block.0].parameters;
         let index = u32::try_from(index).unwrap_or_else(|_| panic!("index out of bounds"));
-        assert!(index < range.len());
+        assert!(index < range.len(), "{index} !< {}", range.len());
         self.custom_block_parameter_raw(range.at(index))
     }
 
