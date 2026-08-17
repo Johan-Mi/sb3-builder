@@ -138,7 +138,7 @@ impl RealTarget<'_> {
             )
             .then(|| mutations.next().unwrap_or_else(|| unreachable!()));
             let input_count = block.opcode.input_count().unwrap_or_else(|| {
-                self.custom_blocks[mutation.unwrap_or_else(|| unreachable!()).0 .0]
+                self.custom_blocks[mutation.unwrap_or_else(|| unreachable!()).0]
                     .parameters
                     .len()
             }) as usize;
@@ -247,7 +247,7 @@ impl<'strings> Target<'strings, '_> {
         });
 
         let definition = block::Id(self.inner.blocks.next_id().strict_add(1));
-        let _: tec::Id<_> = self.inner.mutations.push(Mutation(CustomBlockRef(index)));
+        let _: tec::Id<_> = self.inner.mutations.push(Mutation(index));
         let prototype = self.insert(Block {
             opcode: Opcode::procedures_prototype,
             parent: Some(definition),
@@ -276,7 +276,7 @@ impl<'strings> Target<'strings, '_> {
     ///
     /// Panics if no script has been started.
     pub fn use_custom_block(&mut self, block: CustomBlockRef, arguments: Vec<Operand<'strings>>) {
-        let _: tec::Id<_> = self.inner.mutations.push(Mutation(block));
+        let _: tec::Id<_> = self.inner.mutations.push(Mutation(block.0));
         let (Place::After(parent) | Place::Inside { block: parent, .. }) = self.place else {
             panic!("cannot put block when no script has been started");
         };
@@ -742,7 +742,7 @@ struct CustomBlock {
 pub struct CustomBlockRef(tec::Id<CustomBlock>);
 
 #[derive(Clone, Copy)]
-struct Mutation(CustomBlockRef);
+struct Mutation(tec::Id<CustomBlock>);
 
 impl Mutation {
     fn serialize(
@@ -751,7 +751,7 @@ impl Mutation {
         target: &RealTarget,
         writer: &mut dyn io::Write,
     ) -> io::Result<()> {
-        let block = &target.custom_blocks[self.0 .0];
+        let block = &target.custom_blocks[self.0];
         write!(
             writer,
             r#"{{"tagName":"mutation","children":[],"proccode":"{}"#,
