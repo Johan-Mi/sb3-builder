@@ -777,11 +777,11 @@ impl Mutation {
                 if index != 0 {
                     write!(writer, ",")?;
                 }
-                write!(writer, r#"""#)?;
+                write!(writer, r#"\""#)?;
                 for c in parameter.name.escape_debug().flat_map(char::escape_debug) {
                     write!(writer, "{c}")?;
                 }
-                write!(writer, r#"""#)?;
+                write!(writer, r#"\""#)?;
             }
             write!(writer, r#"]","argumentdefaults":""#)?;
             for (index, parameter) in target.parameters[block.parameters].iter().enumerate() {
