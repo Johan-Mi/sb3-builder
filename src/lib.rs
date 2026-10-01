@@ -789,7 +789,7 @@ impl Mutation {
                     write!(writer, ",")?;
                 }
                 writer.write_all(match parameter.kind {
-                    ParameterKind::StringOrNumber => br#""""#,
+                    ParameterKind::StringOrNumber => br#"\"\""#,
                     ParameterKind::Boolean => b"false",
                 })?;
             }
