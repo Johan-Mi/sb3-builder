@@ -90,7 +90,7 @@ struct RealTarget<'strings> {
     fields: Tec<Fields<'strings>>,
     mutations: Tec<Mutation<'strings>>,
     parameters: Tec<Parameter>,
-    custom_blocks: Tec<CustomBlock<'strings>>,
+    procedures: Tec<Procedure<'strings>>,
     comments: Vec<Comment>,
 }
 
@@ -138,7 +138,7 @@ impl RealTarget<'_> {
             )
             .then(|| mutations.next().unwrap_or_else(|| unreachable!()));
             let input_count = block.opcode.input_count().unwrap_or_else(|| {
-                self.custom_blocks[mutation.unwrap_or_else(|| unreachable!()).0]
+                self.procedures[mutation.unwrap_or_else(|| unreachable!()).0]
                     .parameters
                     .len()
             }) as usize;
@@ -176,7 +176,7 @@ impl<'strings> RealTarget<'strings> {
             fields: Tec::new(),
             mutations: Tec::new(),
             parameters: Tec::new(),
-            custom_blocks: Tec::new(),
+            procedures: Tec::new(),
             comments: Vec::new(),
         }
     }
@@ -230,15 +230,15 @@ impl<'strings> Target<'strings, '_> {
         InsertionPoint(std::mem::replace(&mut self.place, place))
     }
 
-    pub fn add_custom_block(
+    pub fn add_procedure(
         &mut self,
         name: &'strings str,
         parameters: impl Iterator<Item = Parameter>,
-    ) -> (CustomBlockRef<'strings>, InsertionPoint<'strings>) {
+    ) -> (ProcedureRef<'strings>, InsertionPoint<'strings>) {
         let start = self.inner.parameters.next_id();
         self.inner.parameters.extend(parameters);
 
-        let index = self.inner.custom_blocks.push(CustomBlock {
+        let index = self.inner.procedures.push(Procedure {
             name,
             parameters: tec::Range {
                 start,
@@ -257,7 +257,7 @@ impl<'strings> Target<'strings, '_> {
         let end = self.inner.parameters.next_id();
         for parameter in (tec::Range { start, end }) {
             let id = &*parameter.to_u32().to_string().leak();
-            let input = self.custom_block_parameter_raw(parameter).0;
+            let input = self.procedure_parameter_raw(parameter).0;
             self.add_inputs(prototype, [(id, input)]);
         }
 
@@ -269,15 +269,15 @@ impl<'strings> Target<'strings, '_> {
         self.add_inputs(id, [("custom_block", Input::Prototype(prototype))]);
 
         let point = InsertionPoint(Place::After(definition));
-        (CustomBlockRef(index), point)
+        (ProcedureRef(index), point)
     }
 
     /// # Panics
     ///
     /// Panics if no script has been started.
-    pub fn use_custom_block(
+    pub fn use_procedure(
         &mut self,
-        block: CustomBlockRef<'strings>,
+        block: ProcedureRef<'strings>,
         arguments: Vec<Operand<'strings>>,
     ) {
         let _: tec::Id<_> = self.inner.mutations.push(Mutation(block.0));
@@ -291,7 +291,7 @@ impl<'strings> Target<'strings, '_> {
         });
         self.add_inputs(
             id,
-            self.inner.custom_blocks[block.0]
+            self.inner.procedures[block.0]
                 .parameters
                 .into_iter()
                 .map(|it| &*it.to_u32().to_string().leak())
@@ -303,19 +303,19 @@ impl<'strings> Target<'strings, '_> {
 
     /// # Panics
     ///
-    /// Panics if `index` is out of bounds for `block`.
-    pub fn custom_block_parameter(
+    /// Panics if `index` is out of bounds for `procedure`.
+    pub fn procedure_parameter(
         &mut self,
-        block: CustomBlockRef,
+        procedure: ProcedureRef,
         index: usize,
     ) -> Operand<'strings> {
-        let range = self.inner.custom_blocks[block.0].parameters;
+        let range = self.inner.procedures[procedure.0].parameters;
         let index = u32::try_from(index).unwrap_or_else(|_| panic!("index out of bounds"));
         assert!(index < range.len(), "{index} !< {}", range.len());
-        self.custom_block_parameter_raw(range.at(index))
+        self.procedure_parameter_raw(range.at(index))
     }
 
-    fn custom_block_parameter_raw(&mut self, id: tec::Id<Parameter>) -> Operand<'strings> {
+    fn procedure_parameter_raw(&mut self, id: tec::Id<Parameter>) -> Operand<'strings> {
         let opcode = match self.inner.parameters[id].kind {
             ParameterKind::StringOrNumber => Opcode::argument_reporter_string_number,
             ParameterKind::Boolean => Opcode::argument_reporter_boolean,
@@ -737,16 +737,16 @@ pub enum ParameterKind {
     Boolean,
 }
 
-struct CustomBlock<'src> {
+struct Procedure<'src> {
     name: &'src str,
     parameters: tec::Range<Parameter>,
 }
 
 #[derive(Clone, Copy)]
-pub struct CustomBlockRef<'strings>(tec::Id<CustomBlock<'strings>>);
+pub struct ProcedureRef<'strings>(tec::Id<Procedure<'strings>>);
 
 #[derive(Clone, Copy)]
-struct Mutation<'strings>(tec::Id<CustomBlock<'strings>>);
+struct Mutation<'strings>(tec::Id<Procedure<'strings>>);
 
 impl Mutation<'_> {
     fn serialize(
@@ -755,7 +755,7 @@ impl Mutation<'_> {
         target: &RealTarget,
         writer: &mut dyn io::Write,
     ) -> io::Result<()> {
-        let block = &target.custom_blocks[self.0];
+        let block = &target.procedures[self.0];
         write!(
             writer,
             r#"{{"tagName":"mutation","children":[],"proccode":"{}"#,
