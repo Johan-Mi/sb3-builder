@@ -88,9 +88,9 @@ struct RealTarget<'strings> {
     blocks: Tec<block::Block>,
     inputs: Tec<(&'static str, Input<'strings>)>,
     fields: Tec<Fields<'strings>>,
-    mutations: Tec<Mutation>,
+    mutations: Tec<Mutation<'strings>>,
     parameters: Tec<Parameter>,
-    custom_blocks: Tec<CustomBlock>,
+    custom_blocks: Tec<CustomBlock<'strings>>,
     comments: Vec<Comment>,
 }
 
@@ -232,9 +232,9 @@ impl<'strings> Target<'strings, '_> {
 
     pub fn add_custom_block(
         &mut self,
-        name: String,
+        name: &'strings str,
         parameters: impl Iterator<Item = Parameter>,
-    ) -> (CustomBlockRef, InsertionPoint<'strings>) {
+    ) -> (CustomBlockRef<'strings>, InsertionPoint<'strings>) {
         let start = self.inner.parameters.next_id();
         self.inner.parameters.extend(parameters);
 
@@ -275,7 +275,11 @@ impl<'strings> Target<'strings, '_> {
     /// # Panics
     ///
     /// Panics if no script has been started.
-    pub fn use_custom_block(&mut self, block: CustomBlockRef, arguments: Vec<Operand<'strings>>) {
+    pub fn use_custom_block(
+        &mut self,
+        block: CustomBlockRef<'strings>,
+        arguments: Vec<Operand<'strings>>,
+    ) {
         let _: tec::Id<_> = self.inner.mutations.push(Mutation(block.0));
         let (Place::After(parent) | Place::Inside { block: parent, .. }) = self.place else {
             panic!("cannot put block when no script has been started");
@@ -733,18 +737,18 @@ pub enum ParameterKind {
     Boolean,
 }
 
-struct CustomBlock {
-    name: String,
+struct CustomBlock<'src> {
+    name: &'src str,
     parameters: tec::Range<Parameter>,
 }
 
 #[derive(Clone, Copy)]
-pub struct CustomBlockRef(tec::Id<CustomBlock>);
+pub struct CustomBlockRef<'strings>(tec::Id<CustomBlock<'strings>>);
 
 #[derive(Clone, Copy)]
-struct Mutation(tec::Id<CustomBlock>);
+struct Mutation<'strings>(tec::Id<CustomBlock<'strings>>);
 
-impl Mutation {
+impl Mutation<'_> {
     fn serialize(
         self,
         is_prototype: bool,
