@@ -43,10 +43,7 @@ impl<'strings> Project<'strings> {
     /// This function will return an error if writing to the `writer` fails.
     ///
     /// [`File`]: std::fs::File
-    pub fn finish(
-        self,
-        writer: impl io::Write + io::Seek,
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn finish(self, writer: &mut dyn io::Write) -> Result<(), Box<dyn std::error::Error>> {
         let mut archive = rawzip::ZipArchiveWriter::new(writer);
 
         for costume in self.targets.iter().flat_map(|target| &target.costumes) {

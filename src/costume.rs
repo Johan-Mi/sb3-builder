@@ -50,7 +50,7 @@ impl<'strings> Costume<'strings> {
 
     pub(crate) fn add_to_archive(
         &self,
-        archive: &mut rawzip::ZipArchiveWriter<impl io::Write>,
+        archive: &mut rawzip::ZipArchiveWriter<&mut dyn io::Write>,
     ) -> Result<(), rawzip::Error> {
         let file_name = format!("{:x}.{}", self.digest, self.data_format);
         let (mut entry, config) = archive
